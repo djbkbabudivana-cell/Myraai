@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.speech.RecognizerIntent
+import android.speech.tts.TextToSpeech
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -25,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -77,6 +79,40 @@ class MainActivity : ComponentActivity() {
             var page by remember { mutableStateOf("Home") }
             var voiceText by remember { mutableStateOf("Tap to Speak") }
             var showInfo by remember { mutableStateOf(false) }
+            var aiProvider by remember { mutableStateOf("Gemini") }
+            var geminiKey by remember { mutableStateOf("") }
+            var openAiKey by remember { mutableStateOf("") }
+            var aiAnswer by remember { mutableStateOf("") }
+
+            val tts = remember {
+                TextToSpeech(this) {}
+            }
+
+            DisposableEffect(tts) {
+                tts.language = Locale("hi", "IN")
+                onDispose {
+                    tts.stop()
+                    tts.shutdown()
+                }
+            }
+
+            fun askMyra(question: String) {
+                val key = if (aiProvider == "Gemini") geminiKey else openAiKey
+
+                if (key.isBlank()) {
+                    page = "AI Settings"
+                    voiceText = "Pehle API Key daalein"
+                    return
+                }
+
+                voiceText = "Myra soch rahi hai..."
+
+                AiClient.ask(aiProvider, key, question) { answer ->
+                    aiAnswer = answer
+                    voiceText = answer
+                    tts.speak(answer, TextToSpeech.QUEUE_FLUSH, null, "myra-answer")
+                }
+            }
 
             val voiceLauncher = rememberLauncherForActivityResult(
                 ActivityResultContracts.StartActivityForResult()
@@ -86,7 +122,7 @@ class MainActivity : ComponentActivity() {
                     ?.firstOrNull()
                 if (!spoken.isNullOrBlank()) {
                     voiceText = spoken
-                    handleVoiceCommand(spoken.lowercase(Locale.getDefault()))
+                    askMyra(spoken)
                 }
             }
 
@@ -164,6 +200,9 @@ class MainActivity : ComponentActivity() {
                             Row {
                                 TextButton(onClick = { showInfo = true }) {
                                     Text("♛", color = Color(0xFFFFD166), fontSize = 23.sp)
+                                }
+                                TextButton(onClick = { page = "AI Settings" }) {
+                                    Text("AI", color = Purple, fontSize = 17.sp)
                                 }
                                 TextButton(onClick = { openSettings() }) {
                                     Text("⚙", color = White, fontSize = 24.sp)
@@ -294,7 +333,50 @@ class MainActivity : ComponentActivity() {
                             }
                         }
 
-                        if (page != "Home") {
+                        if (page == "AI Settings") {
+                            NeonCard(Modifier.fillMaxWidth()) {
+                                Text("AI SETTINGS", color = Purple, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.height(10.dp))
+                                Text("AI Provider", color = White)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    FilterChip(
+                                        selected = aiProvider == "Gemini",
+                                        onClick = { aiProvider = "Gemini" },
+                                        label = { Text("Gemini") }
+                                    )
+                                    FilterChip(
+                                        selected = aiProvider == "OpenAI",
+                                        onClick = { aiProvider = "OpenAI" },
+                                        label = { Text("OpenAI") }
+                                    )
+                                }
+                                OutlinedTextField(
+                                    value = geminiKey,
+                                    onValueChange = { geminiKey = it },
+                                    label = { Text("Gemini API Key") },
+                                    visualTransformation = PasswordVisualTransformation(),
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                OutlinedTextField(
+                                    value = openAiKey,
+                                    onValueChange = { openAiKey = it },
+                                    label = { Text("OpenAI API Key") },
+                                    visualTransformation = PasswordVisualTransformation(),
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    "API keys abhi sirf is app session ki memory mein rahengi. App band hone par dobara daalni hongi. Keys ko GitHub par upload na karein.",
+                                    color = Muted,
+                                    fontSize = 11.sp
+                                )
+                                Button(onClick = { page = "Home" }) {
+                                    Text("Save and Back")
+                                }
+                            }
+                        } else if (page != "Home") {
                             NeonCard(Modifier.fillMaxWidth()) {
                                 Text(page.uppercase(), color = Purple, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                                 Text(
