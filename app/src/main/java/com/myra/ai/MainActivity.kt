@@ -83,6 +83,15 @@ class MainActivity : ComponentActivity() {
             var geminiKey by remember { mutableStateOf("") }
             var openAiKey by remember { mutableStateOf("") }
             var aiAnswer by remember { mutableStateOf("") }
+            val profilePrefs = remember {
+                getSharedPreferences("myra_profile", MODE_PRIVATE)
+            }
+            var assistantName by remember {
+                mutableStateOf(profilePrefs.getString("assistant_name", "Myra") ?: "Myra")
+            }
+            var userName by remember {
+                mutableStateOf(profilePrefs.getString("user_name", "") ?: "")
+            }
 
             val tts = remember {
                 TextToSpeech(this) {}
@@ -105,9 +114,17 @@ class MainActivity : ComponentActivity() {
                     return
                 }
 
-                voiceText = "Myra soch rahi hai..."
+                voiceText = "${assistantName.ifBlank { "Myra" }} soch rahi hai..."
 
-                AiClient.ask(aiProvider, key, question) { answer ->
+                val personalizedQuestion = """
+                    Tumhara naam ${assistantName.ifBlank { "Myra" }} hai.
+                    User ka naam ${userName.ifBlank { "दोस्त" }} hai.
+                    User ko uske naam se vinamrata se bulao.
+                    Hindi mein jawab do.
+                    User ka sawal: $question
+                """.trimIndent()
+
+                AiClient.ask(aiProvider, key, personalizedQuestion) { answer ->
                     aiAnswer = answer
                     voiceText = answer
                     tts.speak(answer, TextToSpeech.QUEUE_FLUSH, null, "myra-answer")
@@ -337,6 +354,22 @@ class MainActivity : ComponentActivity() {
                             NeonCard(Modifier.fillMaxWidth()) {
                                 Text("AI SETTINGS", color = Purple, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                                 Spacer(Modifier.height(10.dp))
+                                Text("Personalization", color = Purple, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                OutlinedTextField(
+                                    value = assistantName,
+                                    onValueChange = { assistantName = it },
+                                    label = { Text("Assistant ka naam") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                OutlinedTextField(
+                                    value = userName,
+                                    onValueChange = { userName = it },
+                                    label = { Text("Aapka naam") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Spacer(Modifier.height(10.dp))
                                 Text("AI Provider", color = White)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     FilterChip(
@@ -372,7 +405,13 @@ class MainActivity : ComponentActivity() {
                                     color = Muted,
                                     fontSize = 11.sp
                                 )
-                                Button(onClick = { page = "Home" }) {
+                                Button(onClick = {
+                                    profilePrefs.edit()
+                                        .putString("assistant_name", assistantName)
+                                        .putString("user_name", userName)
+                                        .apply()
+                                    page = "Home"
+                                }) {
                                     Text("Save and Back")
                                 }
                             }
