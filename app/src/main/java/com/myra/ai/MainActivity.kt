@@ -1,137 +1,411 @@
 package com.myra.ai
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Bundle
+import android.speech.RecognizerIntent
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
-private val Purple = Color(0xFF8B5CF6)
-private val Dark = Color(0xFF100B20)
-private val Panel = Color(0xFF211638)
-private val White = Color(0xFFF7F2FF)
+private val Purple = Color(0xFF9B35FF)
+private val Blue = Color(0xFF315BFF)
+private val Dark = Color(0xFF070615)
+private val Panel = Color(0xFF1B1238)
+private val White = Color(0xFFF8F2FF)
+private val Muted = Color(0xFFC6B8E8)
 
 class MainActivity : ComponentActivity() {
+
+    private fun openWeb(url: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (_: Exception) {
+            Toast.makeText(this, "App open nahi ho paya", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun openSettings() {
+        startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
+    }
+
+    private fun handleVoiceCommand(command: String) {
+        val q = Uri.encode(command)
+        when {
+            command.contains("youtube") || command.contains("वीडियो") ->
+                openWeb("https://www.youtube.com/results?search_query=$q")
+            command.contains("google") || command.contains("सर्च") || command.contains("खोजो") ->
+                openWeb("https://www.google.com/search?q=$q")
+            command.contains("map") || command.contains("नक्शा") ->
+                openWeb("https://www.google.com/maps/search/?api=1&query=$q")
+            command.contains("समय") || command.contains("time") ->
+                Toast.makeText(this, SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date()), Toast.LENGTH_LONG).show()
+            else ->
+                openWeb("https://www.google.com/search?q=$q")
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
         setContent {
             var page by remember { mutableStateOf("Home") }
-            var message by remember { mutableStateOf("") }
+            var voiceText by remember { mutableStateOf("Tap to Speak") }
+            var showInfo by remember { mutableStateOf(false) }
+
+            val voiceLauncher = rememberLauncherForActivityResult(
+                ActivityResultContracts.StartActivityForResult()
+            ) { result ->
+                val spoken = result.data
+                    ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                    ?.firstOrNull()
+                if (!spoken.isNullOrBlank()) {
+                    voiceText = spoken
+                    handleVoiceCommand(spoken.lowercase(Locale.getDefault()))
+                }
+            }
+
+            val permissionLauncher = rememberLauncherForActivityResult(
+                ActivityResultContracts.RequestPermission()
+            ) { granted ->
+                if (granted) {
+                    val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                        putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
+                        putExtra(RecognizerIntent.EXTRA_PROMPT, "Myra se boliye")
+                    }
+                    try {
+                        voiceLauncher.launch(intent)
+                    } catch (_: Exception) {
+                        Toast.makeText(this, "Voice recognition available nahi hai", Toast.LENGTH_SHORT).show()
+                    }
+                } else {
+                    Toast.makeText(this, "Microphone permission zaroori hai", Toast.LENGTH_SHORT).show()
+                }
+            }
+
+            fun startVoice() {
+                if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+                    == PackageManager.PERMISSION_GRANTED
+                ) {
+                    val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                        putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
+                        putExtra(RecognizerIntent.EXTRA_PROMPT, "Myra se boliye")
+                    }
+                    try {
+                        voiceLauncher.launch(intent)
+                    } catch (_: Exception) {
+                        Toast.makeText(this, "Voice recognition available nahi hai", Toast.LENGTH_SHORT).show()
+                    }
+                } else {
+                    permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                }
+            }
 
             MaterialTheme {
-                Column(
+                Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Dark)
-                        .padding(18.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color(0xFF10052A), Dark, Color(0xFF08051B))
+                            )
+                        )
                 ) {
-                    Image(
-                        painter = painterResource(id = com.myra.ai.R.drawable.myra_logo),
-                        contentDescription = "Myra AI Logo",
-                        modifier = Modifier.size(110.dp)
-                    )
-                    Text("Your Personal AI Assistant", color = White)
-                    Spacer(Modifier.height(22.dp))
-
-                    when (page) {
-                        "Home" -> {
-                            Text("नमस्ते! मैं Myra हूँ।", color = White, fontSize = 24.sp)
-                            Spacer(Modifier.height(8.dp))
-                            Text("आज मैं आपकी क्या मदद करूँ?", color = White)
-                            Spacer(Modifier.height(24.dp))
-                            PanelButton("AI Chat") { page = "Chat" }
-                            PanelButton("Voice Assistant") { page = "Voice" }
-                            PanelButton("Settings") { page = "Settings" }
-                            PanelButton("Login / Signup") { page = "Login" }
-                        }
-
-                        "Chat" -> {
-                            Text("AI CHAT", color = Purple, fontSize = 23.sp)
-                            Spacer(Modifier.height(15.dp))
-                            Text("AI कनेक्शन अभी सेट करना बाकी है।", color = White)
-                            Spacer(Modifier.height(15.dp))
-                            OutlinedTextField(
-                                value = message,
-                                onValueChange = { message = it },
-                                label = { Text("अपना सवाल लिखें") },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Spacer(Modifier.height(10.dp))
-                            Button(onClick = { }, enabled = message.isNotBlank()) {
-                                Text("Send")
-                            }
-                        }
-
-                        "Voice" -> {
-                            Text("VOICE SETTINGS", color = Purple, fontSize = 23.sp)
-                            Text("हिंदी आवाज़ और माइक्रोफोन सेटअप अगला चरण है।", color = White)
-                        }
-
-                        "Settings" -> {
-                            Text("SETTINGS", color = Purple, fontSize = 23.sp)
-                            Text("AI Provider: Gemini + OpenAI", color = White)
-                            Text("Theme: Purple", color = White)
-                            Text("Voice: Hindi", color = White)
-                        }
-
-                        "Login" -> {
-                            Text("MYRA ACCOUNT", color = Purple, fontSize = 23.sp)
-                            Text("Email Login", color = White)
-                            var email by remember { mutableStateOf("") }
-                            var password by remember { mutableStateOf("") }
-                            OutlinedTextField(
-                                value = email,
-                                onValueChange = { email = it },
-                                label = { Text("Email") },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Spacer(Modifier.height(10.dp))
-                            OutlinedTextField(
-                                value = password,
-                                onValueChange = { password = it },
-                                label = { Text("Password") },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Spacer(Modifier.height(12.dp))
-                            Text("सुरक्षित Login सेवा अभी जोड़नी बाकी है।", color = White)
-                        }
-                    }
-
-                    Spacer(Modifier.weight(1f))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp, vertical = 14.dp)
                     ) {
-                        listOf("Home", "Chat", "Voice", "Settings").forEach { item ->
-                            TextButton(onClick = { page = item }) {
-                                Text(item, color = Purple, fontSize = 12.sp)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Image(
+                                    painter = painterResource(R.drawable.myra_logo),
+                                    contentDescription = "Myra AI Logo",
+                                    modifier = Modifier.size(58.dp)
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Column {
+                                    Text("Myra AI", color = White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+                                    Text("Your Smart AI Assistant", color = Muted, fontSize = 11.sp)
+                                }
+                            }
+                            Row {
+                                TextButton(onClick = { showInfo = true }) {
+                                    Text("♛", color = Color(0xFFFFD166), fontSize = 23.sp)
+                                }
+                                TextButton(onClick = { openSettings() }) {
+                                    Text("⚙", color = White, fontSize = 24.sp)
+                                }
                             }
                         }
+
+                        Spacer(Modifier.height(18.dp))
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            NeonCard(Modifier.weight(1f)) {
+                                Text("नमस्ते! 👋", color = White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                                Text("मैं हूँ Myra...", color = White)
+                                Text("आपकी मदद के लिए तैयार हूँ 💜", color = Muted, fontSize = 12.sp)
+                            }
+                            NeonCard(Modifier.weight(1f)) {
+                                Text("📅  Today", color = White, fontWeight = FontWeight.Bold)
+                                Text(SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date()), color = Muted, fontSize = 13.sp)
+                                Text("◷  " + SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date()), color = White)
+                                Text("🟢 Online", color = Color(0xFF35E99A), fontWeight = FontWeight.Bold)
+                            }
+                        }
+
+                        Spacer(Modifier.height(14.dp))
+
+                        Text("QUICK ACTIONS", color = Purple, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(8.dp))
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                            ActionCard("▦", "Open Apps", "YouTube, Google") {
+                                openWeb("https://www.google.com")
+                            }
+                            ActionCard("G", "Web Search", "Search anything") {
+                                openWeb("https://www.google.com")
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                            ActionCard("▶", "Play Video", "Search & play") {
+                                openWeb("https://www.youtube.com")
+                            }
+                            ActionCard("▣", "Phone Control", "Call, Settings") {
+                                openSettings()
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                            ActionCard("🔧", "Smart Tools", "Useful tools") {
+                                startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
+                            }
+                            ActionCard("✦", "More Features", "Explore more") {
+                                page = "More"
+                            }
+                        }
+
+                        Spacer(Modifier.height(20.dp))
+
+                        NeonCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            center = true
+                        ) {
+                            Text("MYRA VOICE ASSISTANT", color = Purple, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.height(10.dp))
+                            Button(
+                                onClick = { startVoice() },
+                                modifier = Modifier.size(116.dp),
+                                shape = CircleShape,
+                                colors = ButtonDefaults.buttonColors(containerColor = Purple)
+                            ) {
+                                Text("🎙", fontSize = 43.sp)
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            Text(voiceText, color = White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                            Text("या कहें: Hey Myra", color = Muted, fontSize = 13.sp)
+                        }
+
+                        Spacer(Modifier.height(16.dp))
+
+                        Text("YOUR FAVOURITE APPS", color = Purple, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            SmallShortcut("▶ YouTube", Modifier.weight(1f)) { openWeb("https://www.youtube.com") }
+                            SmallShortcut("G Google", Modifier.weight(1f)) { openWeb("https://www.google.com") }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            SmallShortcut("📍 Maps", Modifier.weight(1f)) { openWeb("https://maps.google.com") }
+                            SmallShortcut("▶ Play Store", Modifier.weight(1f)) { openWeb("https://play.google.com/store") }
+                        }
+
+                        Spacer(Modifier.height(16.dp))
+
+                        Text("MORE FOR YOU", color = Purple, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FeatureCard("♫", "Music", "Play music", Modifier.weight(1f)) {
+                                val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MUSIC)
+                                try { startActivity(i) } catch (_: Exception) {
+                                    openWeb("https://music.youtube.com")
+                                }
+                            }
+                            FeatureCard("▧", "Gallery", "Open gallery", Modifier.weight(1f)) {
+                                val i = Intent(Intent.ACTION_GET_CONTENT).setType("image/*")
+                                try { startActivity(Intent.createChooser(i, "Gallery")) } catch (_: Exception) {}
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FeatureCard("◎", "Camera", "Open camera", Modifier.weight(1f)) {
+                                try { startActivity(Intent("android.media.action.IMAGE_CAPTURE")) } catch (_: Exception) {}
+                            }
+                            FeatureCard("⚙", "Settings", "Device settings", Modifier.weight(1f)) {
+                                openSettings()
+                            }
+                        }
+
+                        Spacer(Modifier.height(16.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceEvenly
+                        ) {
+                            listOf("Home", "Chat", "History", "Favorites", "More").forEach { item ->
+                                TextButton(onClick = { page = item }) {
+                                    Text(
+                                        item,
+                                        color = if (page == item) White else Muted,
+                                        fontSize = 11.sp,
+                                        fontWeight = if (page == item) FontWeight.Bold else FontWeight.Normal
+                                    )
+                                }
+                            }
+                        }
+
+                        if (page != "Home") {
+                            NeonCard(Modifier.fillMaxWidth()) {
+                                Text(page.uppercase(), color = Purple, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                Text(
+                                    when (page) {
+                                        "Chat" -> "AI Chat connection abhi set karna baaki hai."
+                                        "History" -> "Aapki activity history yahan dikhegi."
+                                        "Favorites" -> "Favourite shortcuts yahan aayenge."
+                                        else -> "Aur features dheere-dheere add honge."
+                                    },
+                                    color = White
+                                )
+                            }
+                        }
+
+                        Spacer(Modifier.height(12.dp))
+                        Text("Myra AI • Made with 💜", color = Muted, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+                        Spacer(Modifier.height(18.dp))
                     }
                 }
+            }
+
+            if (showInfo) {
+                AlertDialog(
+                    onDismissRequest = { showInfo = false },
+                    title = { Text("Myra AI Premium") },
+                    text = { Text("Premium membership abhi configure nahi hui hai.") },
+                    confirmButton = {
+                        TextButton(onClick = { showInfo = false }) { Text("OK") }
+                    }
+                )
             }
         }
     }
 }
 
 @Composable
-private fun PanelButton(label: String, onClick: () -> Unit) {
-    Button(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-        shape = RoundedCornerShape(14.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = Panel)
+private fun NeonCard(
+    modifier: Modifier = Modifier,
+    center: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Card(
+        modifier = modifier,
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = Panel),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Purple.copy(alpha = 0.7f))
     ) {
-        Text(label, color = White)
+        Column(
+            modifier = Modifier.padding(13.dp).fillMaxWidth(),
+            horizontalAlignment = if (center) Alignment.CenterHorizontally else Alignment.Start,
+            content = content
+        )
+    }
+}
+
+@Composable
+private fun RowScope.ActionCard(
+    emoji: String,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit
+) {
+    Card(
+        onClick = onClick,
+        modifier = Modifier.weight(1f).padding(vertical = 4.dp),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = Panel),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Blue.copy(alpha = 0.6f))
+    ) {
+        Column(Modifier.padding(11.dp)) {
+            Text(emoji, color = Purple, fontSize = 23.sp)
+            Text(title, color = White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            Text(subtitle, color = Muted, fontSize = 10.sp)
+        }
+    }
+}
+
+@Composable
+private fun SmallShortcut(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier.padding(vertical = 3.dp),
+        shape = RoundedCornerShape(14.dp),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = White)
+    ) {
+        Text(label, fontSize = 11.sp)
+    }
+}
+
+@Composable
+private fun FeatureCard(
+    emoji: String,
+    title: String,
+    subtitle: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Card(
+        onClick = onClick,
+        modifier = modifier.padding(vertical = 4.dp),
+        shape = RoundedCornerShape(17.dp),
+        colors = CardDefaults.cardColors(containerColor = Panel),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Purple.copy(alpha = 0.75f))
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(13.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(emoji, fontSize = 27.sp, color = Purple)
+            Text(title, color = White, fontWeight = FontWeight.Bold)
+            Text(subtitle, color = Muted, fontSize = 10.sp)
+        }
     }
 }
