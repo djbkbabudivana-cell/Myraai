@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -11,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -33,7 +35,11 @@ class MainActivity : ComponentActivity() {
                         .background(Dark)
                         .padding(18.dp)
                 ) {
-                    Text("MYRA AI", color = Purple, fontSize = 30.sp)
+                    Image(
+                        painter = painterResource(id = com.myra.ai.R.drawable.myra_logo),
+                        contentDescription = "Myra AI Logo",
+                        modifier = Modifier.size(110.dp)
+                    )
                     Text("Your Personal AI Assistant", color = White)
                     Spacer(Modifier.height(22.dp))
 
