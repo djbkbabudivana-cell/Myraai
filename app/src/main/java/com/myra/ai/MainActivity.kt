@@ -64,6 +64,20 @@ class MainActivity : ComponentActivity() {
         startActivity(intent)
     }
 
+    private fun handleAppLaunchCommand(command: String): Boolean {
+        val text = command.lowercase(Locale.ROOT).trim()
+        val triggers = listOf("खोलो", "खोल", "open", "chalao", "चलाओ", "start")
+        if (triggers.none { text.contains(it) }) return false
+        val appName = text.replace("खोलो", "").replace("खोल", "").replace("open", "").replace("chalao", "").replace("चलाओ", "").replace("start", "").trim()
+        if (appName.isBlank()) return false
+        val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val match = packageManager.queryIntentActivities(launcher, 0).firstOrNull {
+            it.loadLabel(packageManager).toString().lowercase(Locale.ROOT).contains(appName)
+        } ?: return false
+        val launch = packageManager.getLaunchIntentForPackage(match.activityInfo.packageName) ?: return false
+        return try { startActivity(launch); true } catch (_: Exception) { false }
+    }
+
     private fun handleVoiceCommand(command: String) {
         val q = Uri.encode(command)
         when {
@@ -147,7 +161,9 @@ class MainActivity : ComponentActivity() {
                     ?.firstOrNull()
                 if (!spoken.isNullOrBlank()) {
                     voiceText = spoken
-                    askMyra(spoken)
+                    if (!handleAppLaunchCommand(spoken)) {
+                        askMyra(spoken)
+                    }
                 }
             }
 
