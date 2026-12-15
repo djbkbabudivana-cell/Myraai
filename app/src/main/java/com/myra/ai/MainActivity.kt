@@ -218,7 +218,6 @@ class MainActivity : ComponentActivity() {
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .verticalScroll(rememberScrollState())
                             .padding(horizontal = 16.dp, vertical = 14.dp)
                     ) {
                         Row(
@@ -251,6 +250,17 @@ class MainActivity : ComponentActivity() {
                             }
                         }
 
+                        if (page == "Home") {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                        ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                        ) {
                         Spacer(Modifier.height(18.dp))
 
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -357,23 +367,16 @@ class MainActivity : ComponentActivity() {
                         }
 
                         Spacer(Modifier.height(16.dp))
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceEvenly
-                        ) {
-                            listOf("Home", "Chat", "History", "Favorites", "More").forEach { item ->
-                                TextButton(onClick = { page = item }) {
-                                    Text(
-                                        item,
-                                        color = if (page == item) White else Muted,
-                                        fontSize = 11.sp,
-                                        fontWeight = if (page == item) FontWeight.Bold else FontWeight.Normal
-                                    )
-                                }
-                            }
                         }
 
+                        }
+                        }
+                        }
+
+                        Box(Modifier.weight(1f).fillMaxWidth()) {
+                            Column(
+                                Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                            ) {
                         if (page == "Settings") {
                             NeonCard(Modifier.fillMaxWidth()) {
                                 Text("MYRA SETTINGS", color = Purple, fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -551,10 +554,26 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                         }
+                            }
+                        }
 
-                        Spacer(Modifier.height(12.dp))
-                        Text("Myra AI • Made with 💜", color = Muted, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
-                        Spacer(Modifier.height(18.dp))
+                        Spacer(Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            listOf("Home", "Chat", "History", "Favorites", "More").forEach { item ->
+                                TextButton(onClick = { page = item }) {
+                                    Text(
+                                        item,
+                                        color = if (page == item) Purple else Muted,
+                                        fontSize = 10.sp,
+                                        fontWeight = if (page == item) FontWeight.Bold else FontWeight.Normal
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
