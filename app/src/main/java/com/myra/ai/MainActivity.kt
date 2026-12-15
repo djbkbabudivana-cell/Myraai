@@ -56,6 +56,14 @@ class MainActivity : ComponentActivity() {
         startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
     }
 
+    private fun openAppPermissions() {
+        val intent = Intent(
+            android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.parse("package:$packageName")
+        )
+        startActivity(intent)
+    }
+
     private fun handleVoiceCommand(command: String) {
         val q = Uri.encode(command)
         when {
@@ -221,7 +229,7 @@ class MainActivity : ComponentActivity() {
                                 TextButton(onClick = { page = "AI Settings" }) {
                                     Text("AI", color = Purple, fontSize = 17.sp)
                                 }
-                                TextButton(onClick = { openSettings() }) {
+                                TextButton(onClick = { page = "Settings" }) {
                                     Text("⚙", color = White, fontSize = 24.sp)
                                 }
                             }
@@ -327,8 +335,8 @@ class MainActivity : ComponentActivity() {
                             FeatureCard("◎", "Camera", "Open camera", Modifier.weight(1f)) {
                                 try { startActivity(Intent("android.media.action.IMAGE_CAPTURE")) } catch (_: Exception) {}
                             }
-                            FeatureCard("⚙", "Settings", "Device settings", Modifier.weight(1f)) {
-                                openSettings()
+                            FeatureCard("⚙", "Settings", "Myra settings", Modifier.weight(1f)) {
+                                page = "Settings"
                             }
                         }
 
@@ -350,7 +358,103 @@ class MainActivity : ComponentActivity() {
                             }
                         }
 
-                        if (page == "AI Settings") {
+                        if (page == "Settings") {
+                            NeonCard(Modifier.fillMaxWidth()) {
+                                Text("MYRA SETTINGS", color = Purple, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.height(12.dp))
+                                Button(onClick = { page = "AI Settings" }, modifier = Modifier.fillMaxWidth()) {
+                                    Text("👤  Profile & Personalization")
+                                }
+                                Button(onClick = { page = "AI Providers" }, modifier = Modifier.fillMaxWidth()) {
+                                    Text("🤖  AI Providers")
+                                }
+                                Button(onClick = { page = "App Permissions" }, modifier = Modifier.fillMaxWidth()) {
+                                    Text("🔐  App Permissions")
+                                }
+                                Button(onClick = { page = "Privacy Center" }, modifier = Modifier.fillMaxWidth()) {
+                                    Text("🛡  Privacy Center")
+                                }
+                                OutlinedButton(onClick = { page = "Home" }, modifier = Modifier.fillMaxWidth()) {
+                                    Text("Back to Home")
+                                }
+                            }
+                        } else if (page == "App Permissions") {
+                            NeonCard(Modifier.fillMaxWidth()) {
+                                Text("APP PERMISSIONS", color = Purple, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                Text("Myra ki Microphone aur anya permissions ko Android ke official settings page par dekhein aur badlein.", color = White)
+                                Spacer(Modifier.height(12.dp))
+                                Button(onClick = { openAppPermissions() }, modifier = Modifier.fillMaxWidth()) {
+                                    Text("Open Android App Permissions")
+                                }
+                                OutlinedButton(onClick = { page = "Settings" }) {
+                                    Text("Back to Settings")
+                                }
+                            }
+                        } else if (page == "Privacy Center") {
+                            NeonCard(Modifier.fillMaxWidth()) {
+                                Text("PRIVACY CENTER", color = Purple, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                Text("MYRA AI — PRIVACY", color = White, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.height(8.dp))
+                                Text("• Microphone permission sirf voice features ke liye hai.", color = White)
+                                Text("• API keys ko GitHub par share ya commit na karein.", color = White)
+                                Text("• AI providers ko bheje gaye sawalon ko unki privacy policies ke mutabik process kiya ja sakta hai.", color = White)
+                                Text("• Abhi chat history aur data deletion controls poori tarah implement nahi hue hain.", color = White)
+                                Spacer(Modifier.height(12.dp))
+                                OutlinedButton(onClick = { page = "Settings" }) {
+                                    Text("Back to Settings")
+                                }
+                            }
+                        } else if (page == "AI Providers") {
+                            NeonCard(Modifier.fillMaxWidth()) {
+                                Text("AI PROVIDERS", color = Purple, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.height(12.dp))
+                                Button(onClick = { page = "Gemini Settings" }, modifier = Modifier.fillMaxWidth()) {
+                                    Text("Gemini Settings")
+                                }
+                                Button(onClick = { page = "OpenAI Settings" }, modifier = Modifier.fillMaxWidth()) {
+                                    Text("OpenAI Settings")
+                                }
+                                OutlinedButton(onClick = { page = "Settings" }, modifier = Modifier.fillMaxWidth()) {
+                                    Text("Back to Settings")
+                                }
+                            }
+                        } else if (page == "Gemini Settings") {
+                            NeonCard(Modifier.fillMaxWidth()) {
+                                Text("GEMINI SETTINGS", color = Purple, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                OutlinedTextField(
+                                    value = geminiKey,
+                                    onValueChange = { geminiKey = it },
+                                    label = { Text("Gemini API Key") },
+                                    visualTransformation = PasswordVisualTransformation(),
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Button(onClick = { aiProvider = "Gemini"; page = "AI Providers" }) {
+                                    Text("Use Gemini")
+                                }
+                                OutlinedButton(onClick = { page = "AI Providers" }) {
+                                    Text("Back")
+                                }
+                            }
+                        } else if (page == "OpenAI Settings") {
+                            NeonCard(Modifier.fillMaxWidth()) {
+                                Text("OPENAI SETTINGS", color = Purple, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                OutlinedTextField(
+                                    value = openAiKey,
+                                    onValueChange = { openAiKey = it },
+                                    label = { Text("OpenAI API Key") },
+                                    visualTransformation = PasswordVisualTransformation(),
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Button(onClick = { aiProvider = "OpenAI"; page = "AI Providers" }) {
+                                    Text("Use OpenAI")
+                                }
+                                OutlinedButton(onClick = { page = "AI Providers" }) {
+                                    Text("Back")
+                                }
+                            }
+                        } else if (page == "AI Settings") {
                             NeonCard(Modifier.fillMaxWidth()) {
                                 Text("AI SETTINGS", color = Purple, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                                 Spacer(Modifier.height(10.dp))
@@ -423,6 +527,8 @@ class MainActivity : ComponentActivity() {
                                         "Chat" -> "AI Chat connection abhi set karna baaki hai."
                                         "History" -> "Aapki activity history yahan dikhegi."
                                         "Favorites" -> "Favourite shortcuts yahan aayenge."
+                                        "App Permissions" -> "Microphone aur doosri permissions ko Android Settings mein manage karein."
+                                        "Privacy Center" -> "Aapke data aur privacy controls yahan manage honge."
                                         else -> "Aur features dheere-dheere add honge."
                                     },
                                     color = White
