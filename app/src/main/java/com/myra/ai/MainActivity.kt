@@ -371,7 +371,6 @@ class MainActivity : ComponentActivity() {
 
                         }
                         }
-                        }
 
                         Box(Modifier.weight(1f).fillMaxWidth()) {
                             Column(
