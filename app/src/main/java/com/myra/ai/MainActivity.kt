@@ -372,6 +372,7 @@ class MainActivity : ComponentActivity() {
                         }
                         }
 
+                        if (page != "Home") {
                         Box(Modifier.weight(1f).fillMaxWidth()) {
                             Column(
                                 Modifier.fillMaxSize().verticalScroll(rememberScrollState())
@@ -554,6 +555,7 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                             }
+                        }
                         }
 
                         Spacer(Modifier.height(8.dp))
