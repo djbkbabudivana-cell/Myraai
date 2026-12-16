@@ -1,5 +1,7 @@
 package com.myra.ai
 
+import androidx.compose.ui.viewinterop.AndroidView
+import android.webkit.WebView
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -315,14 +317,55 @@ class MainActivity : ComponentActivity() {
                         ) {
                             Text("MYRA VOICE ASSISTANT", color = Purple, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(10.dp))
-                            Button(
-                                onClick = { startVoice() },
-                                modifier = Modifier.size(116.dp),
-                                shape = CircleShape,
-                                colors = ButtonDefaults.buttonColors(containerColor = Purple)
-                            ) {
-                                Text("🎙", fontSize = 43.sp)
-                            }
+                            AndroidView(
+                                factory = { context ->
+                                    WebView(context).apply {
+                                        setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                                        isVerticalScrollBarEnabled = false
+                                        isHorizontalScrollBarEnabled = false
+                                        settings.javaScriptEnabled = false
+                                        isClickable = true
+                                        isFocusable = false
+                                        setOnTouchListener { _, event ->
+                                            if (event.action == android.view.MotionEvent.ACTION_UP) {
+                                                startVoice()
+                                            }
+                                            true
+                                        }
+                                        loadDataWithBaseURL(
+                                            "file:///android_asset/",
+                                            """
+                                            <!doctype html>
+                                            <html>
+                                            <head>
+                                            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                                            <style>
+                                            html, body {
+                                                margin: 0;
+                                                padding: 0;
+                                                width: 100%;
+                                                height: 100%;
+                                                background: transparent;
+                                                overflow: hidden;
+                                            }
+                                            img {
+                                                width: 100%;
+                                                height: 100%;
+                                                object-fit: contain;
+                                            }
+                                            </style>
+                                            </head>
+                                            <body><img src="myra_voice_animation.gif"></body>
+                                            </html>
+                                            """.trimIndent(),
+                                            "text/html",
+                                            "UTF-8",
+                                            null
+                                        )
+                                    }
+                                },
+                                modifier = Modifier.size(180.dp)
+                            )
                             Spacer(Modifier.height(10.dp))
                             Text(voiceText, color = White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                             Text("या कहें: Hey Myra", color = Muted, fontSize = 13.sp)
