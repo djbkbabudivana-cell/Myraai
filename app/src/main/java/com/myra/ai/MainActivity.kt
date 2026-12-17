@@ -107,7 +107,54 @@ class MainActivity : ComponentActivity() {
             var geminiKey by remember { mutableStateOf("") }
             var openAiKey by remember { mutableStateOf("") }
             var aiAnswer by remember { mutableStateOf("") }
-            val myraAgent = remember { MyraAgent() }
+            val myraMemory = remember {
+                MyraMemory(applicationContext)
+            }
+            val myraAgent = remember {
+                MyraAgent(myraMemory)
+            }
+            var memoryInput by remember { mutableStateOf("") }
+            var memorySearch by remember { mutableStateOf("") }
+            var memoryEdit by remember { mutableStateOf("") }
+            var selectedMemoryId by remember { mutableStateOf<String?>(null) }
+            var memoryItems by remember { mutableStateOf(myraMemory.allEntries()) }
+            var memoryStatus by remember { mutableStateOf("Memory taiyar hai.") }
+            var memoryRecallQuestion by remember { mutableStateOf("") }
+
+            val memoryBackupLauncher = rememberLauncherForActivityResult(
+                ActivityResultContracts.CreateDocument("application/json")
+            ) { uri ->
+                if (uri != null) {
+                    try {
+                        val output = contentResolver.openOutputStream(uri)
+                            ?: error("Backup file open nahi hui")
+                        output.use {
+                            it.write(myraMemory.exportJson().toByteArray(Charsets.UTF_8))
+                        }
+                        memoryStatus = "Memory backup safalta se save hua."
+                    } catch (e: Exception) {
+                        memoryStatus = "Backup error: ${e.message}"
+                    }
+                }
+            }
+
+            val memoryRestoreLauncher = rememberLauncherForActivityResult(
+                ActivityResultContracts.OpenDocument()
+            ) { uri ->
+                if (uri != null) {
+                    try {
+                        val backup = contentResolver.openInputStream(uri)
+                            ?.bufferedReader(Charsets.UTF_8)
+                            ?.use { it.readText() }
+                            ?: error("Backup file read nahi hui")
+                        val count = myraMemory.importJson(backup)
+                        memoryItems = myraMemory.allEntries()
+                        memoryStatus = "$count naye Memory records restore hue. Purane records surakshit hain."
+                    } catch (e: Exception) {
+                        memoryStatus = "Restore error: ${e.message}"
+                    }
+                }
+            }
             val profilePrefs = remember {
                 getSharedPreferences("myra_profile", MODE_PRIVATE)
             }
@@ -154,6 +201,130 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+
+            fun handleMemoryVoiceCommand(command: String): Boolean {
+                val text = command.trim().lowercase(Locale.ROOT)
+
+                fun after(marker: String): String {
+                    val i = text.indexOf(marker.lowercase(Locale.ROOT))
+                    return if (i < 0) "" else command.substring(i + marker.length)
+                        .trim().trimStart(':', '-', ',', ' ')
+                }
+
+                when {
+                    text.contains("हमेशा याद रखना") ||
+                    text.contains("yaad rakhna") ||
+                    text.contains("याद रखना") -> {
+                        val fact = listOf(
+                            "हमेशा याद रखना", "hamesha yaad rakhna",
+                            "याद रखना", "yaad rakhna"
+                        ).firstNotNullOfOrNull { marker ->
+                            after(marker).takeIf { it.isNotBlank() }
+                        }.orEmpty()
+
+                        if (fact.isBlank()) {
+                            page = "Memory Dashboard"
+                            memoryStatus = "याद रखने वाली बात भी बोलें।"
+                        } else {
+                            val ok = myraMemory.addMemory(fact)
+                            memoryItems = myraMemory.allEntries()
+                            page = "Memory Dashboard"
+                            memoryStatus = if (ok) "आपकी बात Memory में सेव हो गई।" else "Memory सेव नहीं हुई।"
+                        }
+                    }
+
+                    text.contains("नई जानकारी") && text.contains("जोड़ो") ||
+                    text.contains("nayi jaankari") && text.contains("jodo") -> {
+                        val fact = when {
+                            text.contains("memory में जोड़ो") -> after("memory में जोड़ो")
+                            text.contains("memory mein jodo") -> after("memory mein jodo")
+                            text.contains("memory me jodo") -> after("memory me jodo")
+                            else -> {
+                                val startMarker = if (text.contains("नई जानकारी")) {
+                                    "नई जानकारी"
+                                } else {
+                                    "nayi jaankari"
+                                }
+                                val endMarker = if (text.contains("जोड़ो")) "जोड़ो" else "jodo"
+                                val startAt = text.indexOf(startMarker)
+                                val endAt = text.indexOf(endMarker)
+
+                                if (startAt >= 0 && endAt > startAt) {
+                                    command.substring(
+                                        startAt + startMarker.length,
+                                        endAt
+                                    ).trim().trim(':', '-', ',', ' ')
+                                } else {
+                                    ""
+                                }
+                            }
+                        }
+
+                        val ok = myraMemory.addMemory(fact)
+                        memoryItems = myraMemory.allEntries()
+                        page = "Memory Dashboard"
+                        memoryStatus = if (ok) {
+                            "नई जानकारी Memory में जोड़ दी गई।"
+                        } else {
+                            "जानकारी स्पष्ट नहीं मिली। जानकारी जोड़ने के बाद बोलें।"
+                        }
+                    }
+
+                    text.contains("पुरानी memory दिखाओ") ||
+                    text.contains("पुरानी मेमोरी दिखाओ") ||
+                    text.contains("purani memory dikhao") -> {
+                        memorySearch = ""
+                        memoryItems = myraMemory.allEntries()
+                        page = "Memory Dashboard"
+                        memoryStatus = "आपकी पुरानी Memory दिखाई जा रही है।"
+                    }
+
+                    text.contains("backup") || text.contains("बैकअप") -> {
+                        memoryStatus = "Backup file save करने की जगह चुनें।"
+                        memoryBackupLauncher.launch("Myra-Memory-Backup.json")
+                    }
+
+                    text.contains("यह बात खोजो") ||
+                    text.contains("yah baat khojo") ||
+                    text.contains("memory khojo") -> {
+                        val q = listOf("यह बात खोजो", "yah baat khojo", "memory khojo")
+                            .firstNotNullOfOrNull { after(it).takeIf(String::isNotBlank) }
+                            .orEmpty()
+                        memorySearch = q
+                        memoryItems = myraMemory.searchMemory(q)
+                        page = "Memory Dashboard"
+                        memoryStatus = if (q.isBlank()) "खोजने के लिए शब्द भी बोलें।" else "Memory खोज पूरी हुई।"
+                    }
+
+                    text.contains("यह जानकारी अपडेट करो") ||
+                    text.contains("memory update karo") ||
+                    text.contains("memory में यह जानकारी अपडेट करो") -> {
+                        memoryItems = myraMemory.allEntries()
+                        memorySearch = ""
+                        page = "Memory Dashboard"
+                        memoryStatus = "पुरानी Memory चुनें, नया text लिखें और Update दबाएँ।"
+                    }
+
+                    text.contains("पिछली बातचीत याद करके जवाब दो") ||
+                    text.contains("pichhli baatcheet yaad karke jawab do") -> {
+                        val q = after("जवाब दो").ifBlank { after("jawab do") }
+                        if (q.isBlank()) {
+                            memoryRecallQuestion = ""
+                            page = "Chat"
+                            memoryStatus = "अपना सवाल लिखें। Myra उपलब्ध saved context का उपयोग करेगी।"
+                        } else {
+                            askMyra(q)
+                        }
+                    }
+
+                    else -> return false
+                }
+
+                voiceText = memoryStatus
+                tts.speak(voiceText, TextToSpeech.QUEUE_FLUSH, null, "myra-memory-command")
+                return true
+            }
+
             val voiceLauncher = rememberLauncherForActivityResult(
                 ActivityResultContracts.StartActivityForResult()
             ) { result ->
@@ -162,7 +333,7 @@ class MainActivity : ComponentActivity() {
                     ?.firstOrNull()
                 if (!spoken.isNullOrBlank()) {
                     voiceText = spoken
-                    if (!handleAppLaunchCommand(spoken)) {
+                    if (!handleMemoryVoiceCommand(spoken) && !handleAppLaunchCommand(spoken)) {
                         askMyra(spoken)
                     }
                 }
@@ -419,7 +590,163 @@ class MainActivity : ComponentActivity() {
                             Column(
                                 Modifier.fillMaxSize().verticalScroll(rememberScrollState())
                             ) {
-                        if (page == "Settings") {
+                        if (page == "Memory Dashboard") {
+                            NeonCard(Modifier.fillMaxWidth()) {
+                                Text("MYRA MEMORY DASHBOARD", color = Purple, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                Text("Total saved records: ${myraMemory.size()}", color = White)
+                                Text(memoryStatus, color = Muted)
+                                Spacer(Modifier.height(12.dp))
+
+                                Text("1. Permanent Memory mein nayi baat jodein", color = Purple, fontWeight = FontWeight.Bold)
+                                OutlinedTextField(
+                                    value = memoryInput,
+                                    onValueChange = { memoryInput = it },
+                                    label = { Text("Myra, meri yah baat hamesha yaad rakhna") },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Button(
+                                    onClick = {
+                                        val saved = myraMemory.addMemory(memoryInput)
+                                        memoryStatus = if (saved) "Nayi Memory save ho gayi." else "Memory save nahi hui. Text check karein."
+                                        memoryItems = myraMemory.allEntries()
+                                        if (saved) memoryInput = ""
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("Save Permanent Memory") }
+
+                                Spacer(Modifier.height(16.dp))
+                                Text("2. Purani Memory dekhein aur khojein", color = Purple, fontWeight = FontWeight.Bold)
+                                OutlinedTextField(
+                                    value = memorySearch,
+                                    onValueChange = {
+                                        memorySearch = it
+                                        memoryItems = myraMemory.searchMemory(it)
+                                    },
+                                    label = { Text("Memory mein yah baat khojein") },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Text("Mili hui memories: ${memoryItems.size}", color = Muted)
+                                memoryItems.forEach { entry ->
+                                    TextButton(
+                                        onClick = {
+                                            selectedMemoryId = entry.id
+                                            memoryEdit = entry.content
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            "${entry.type}: ${entry.content.take(180)}",
+                                            color = White
+                                        )
+                                    }
+                                }
+
+                                Spacer(Modifier.height(12.dp))
+                                Text("3. Chuni hui Memory update karein", color = Purple, fontWeight = FontWeight.Bold)
+                                OutlinedTextField(
+                                    value = memoryEdit,
+                                    onValueChange = { memoryEdit = it },
+                                    label = { Text("Memory ka updated text") },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Button(
+                                    onClick = {
+                                        val id = selectedMemoryId
+                                        if (id == null) {
+                                            memoryStatus = "Pehle list se ek Memory chunein."
+                                        } else {
+                                            val updated = myraMemory.updateMemory(id, memoryEdit)
+                                            memoryStatus = if (updated) "Memory update ho gayi." else "Memory update nahi hui."
+                                            memoryItems = myraMemory.searchMemory(memorySearch)
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("Update Selected Memory") }
+
+                                Spacer(Modifier.height(16.dp))
+                                Text("4. Memory Backup aur Restore", color = Purple, fontWeight = FontWeight.Bold)
+                                Button(
+                                    onClick = { memoryBackupLauncher.launch("Myra-Memory-Backup.json") },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("Backup Memory") }
+                                OutlinedButton(
+                                    onClick = { memoryRestoreLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("Restore Memory Backup") }
+
+                                Spacer(Modifier.height(12.dp))
+                                Text("5. Pichhli baatcheet se jawab lein", color = Purple, fontWeight = FontWeight.Bold)
+                                OutlinedTextField(
+                                    value = memoryRecallQuestion,
+                                    onValueChange = { memoryRecallQuestion = it },
+                                    label = { Text("Myra, meri pichhli baat yaad karke jawab do") },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Button(
+                                    onClick = {
+                                        if (memoryRecallQuestion.isNotBlank()) {
+                                            askMyra(memoryRecallQuestion)
+                                            memoryRecallQuestion = ""
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("Ask Myra Using Memory") }
+
+                                if (aiAnswer.isNotBlank()) {
+                                    Spacer(Modifier.height(10.dp))
+                                    Text("Myra ka jawab:", color = Purple, fontWeight = FontWeight.Bold)
+                                    Text(aiAnswer, color = White)
+                                }
+
+                                Spacer(Modifier.height(12.dp))
+                                Text(
+                                    "Memory app ke private storage mein rakhi jaati hai. App data clear ya uninstall hone par local data mit sakta hai; isliye backup alag jagah sambhal kar rakhein.",
+                                    color = Muted,
+                                    fontSize = 12.sp
+                                )
+                                OutlinedButton(onClick = { page = "Home" }, modifier = Modifier.fillMaxWidth()) {
+                                    Text("Back to Home")
+                                }
+                            }
+                        } else if (page == "More") {
+                            NeonCard(Modifier.fillMaxWidth()) {
+                                Text("MORE FEATURES", color = Purple, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                Button(
+                                    onClick = { page = "Memory Dashboard" },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("🧠 Memory Dashboard") }
+                                Button(
+                                    onClick = { page = "Settings" },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("⚙ Myra Settings") }
+                            }
+                        } else if (page == "Chat") {
+                            NeonCard(Modifier.fillMaxWidth()) {
+                                Text("MYRA AI CHAT", color = Purple, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                OutlinedTextField(
+                                    value = memoryRecallQuestion,
+                                    onValueChange = { memoryRecallQuestion = it },
+                                    label = { Text("Myra se kuch poochhein") },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Button(
+                                    onClick = {
+                                        if (memoryRecallQuestion.isNotBlank()) {
+                                            askMyra(memoryRecallQuestion)
+                                            memoryRecallQuestion = ""
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("Send") }
+                                if (aiAnswer.isNotBlank()) {
+                                    Text(aiAnswer, color = White)
+                                }
+                                OutlinedButton(
+                                    onClick = { page = "Memory Dashboard" },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("Open Memory Dashboard") }
+                            }
+                        } else if (page == "Settings") {
                             NeonCard(Modifier.fillMaxWidth()) {
                                 Text("MYRA SETTINGS", color = Purple, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                                 Spacer(Modifier.height(12.dp))

@@ -1,7 +1,7 @@
 package com.myra.ai
 
 class MyraAgent(
-    private val memory: MyraMemory = MyraMemory()
+    private val memory: MyraMemory
 ) {
 
     fun ask(
@@ -23,8 +23,8 @@ class MyraAgent(
             appendLine("Tumhara naam ${assistantName.ifBlank { "Myra" }} hai.")
             appendLine("User ka naam ${userName.ifBlank { "दोस्त" }} hai.")
             appendLine("Hindi mein saral aur upyogi jawab do.")
-            appendLine("Pichhli baatcheet:")
-            appendLine(context.ifBlank { "Abhi koi purani baatcheet nahi hai." })
+            appendLine("Pichhli baatcheet aur saved memories:")
+            appendLine(context.ifBlank { "Abhi koi purani memory nahi hai." })
             appendLine()
             appendLine("User ka naya sawal:")
             appendLine(question)
@@ -36,10 +36,6 @@ class MyraAgent(
             }
             onResult(answer)
         }
-    }
-
-    fun clearMemory() {
-        memory.clear()
     }
 
     fun memorySize(): Int = memory.size()
