@@ -113,6 +113,9 @@ class MainActivity : ComponentActivity() {
             val myraAgent = remember {
                 MyraAgent(myraMemory)
             }
+            val myraDeviceController = remember {
+                MyraDeviceController(applicationContext)
+            }
             var memoryInput by remember { mutableStateOf("") }
             var memorySearch by remember { mutableStateOf("") }
             var memoryEdit by remember { mutableStateOf("") }
@@ -333,8 +336,22 @@ class MainActivity : ComponentActivity() {
                     ?.firstOrNull()
                 if (!spoken.isNullOrBlank()) {
                     voiceText = spoken
-                    if (!handleMemoryVoiceCommand(spoken) && !handleAppLaunchCommand(spoken)) {
-                        askMyra(spoken)
+                    if (handleMemoryVoiceCommand(spoken)) {
+                        // Memory command handled.
+                    } else {
+                        val deviceResult = myraDeviceController.execute(spoken)
+                        if (deviceResult != null) {
+                            voiceText = deviceResult
+                            aiAnswer = deviceResult
+                            tts.speak(
+                                deviceResult,
+                                TextToSpeech.QUEUE_FLUSH,
+                                null,
+                                "myra-device-command"
+                            )
+                        } else if (!handleAppLaunchCommand(spoken)) {
+                            askMyra(spoken)
+                        }
                     }
                 }
             }
