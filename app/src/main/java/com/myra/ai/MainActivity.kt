@@ -107,6 +107,7 @@ class MainActivity : ComponentActivity() {
             var geminiKey by remember { mutableStateOf("") }
             var openAiKey by remember { mutableStateOf("") }
             var aiAnswer by remember { mutableStateOf("") }
+            val myraAgent = remember { MyraAgent() }
             val profilePrefs = remember {
                 getSharedPreferences("myra_profile", MODE_PRIVATE)
             }
@@ -140,15 +141,13 @@ class MainActivity : ComponentActivity() {
 
                 voiceText = "${assistantName.ifBlank { "Myra" }} soch rahi hai..."
 
-                val personalizedQuestion = """
-                    Tumhara naam ${assistantName.ifBlank { "Myra" }} hai.
-                    User ka naam ${userName.ifBlank { "दोस्त" }} hai.
-                    User ko uske naam se vinamrata se bulao.
-                    Hindi mein jawab do.
-                    User ka sawal: $question
-                """.trimIndent()
-
-                AiClient.ask(aiProvider, key, personalizedQuestion) { answer ->
+                myraAgent.ask(
+                    provider = aiProvider,
+                    apiKey = key,
+                    question = question,
+                    assistantName = assistantName,
+                    userName = userName
+                ) { answer ->
                     aiAnswer = answer
                     voiceText = answer
                     tts.speak(answer, TextToSpeech.QUEUE_FLUSH, null, "myra-answer")
